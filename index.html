@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FRIEND CHATADDA</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: #e5ddd5; height: 100vh; display: flex; justify-content: center; align-items: center; }
+        .container { width: 100%; max-width: 400px; height: 100vh; background-color: #fff; display: flex; flex-direction: column; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        
+        /* Profile Screen */
+        #profile-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 20px; }
+        #profile-screen h2 { margin-bottom: 20px; color: #075e54; }
+        .input-group { margin-bottom: 15px; width: 100%; }
+        .input-group input[type="text"] { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 5px; outline: none; }
+        .btn { background-color: #25d366; color: white; border: none; padding: 12px; width: 100%; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 16px; }
+        
+        /* Chat Screen */
+        #chat-screen { display: none; flex-direction: column; height: 100%; }
+        .header { background-color: #075e54; color: white; padding: 15px; display: flex; align-items: center; gap: 10px; }
+        .header img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+        .chat-box { flex: 1; padding: 20px; overflow-y: auto; background-image: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); display: flex; flex-direction: column; gap: 15px; }
+        
+        /* Messages */
+        .message { max-width: 75%; display: flex; flex-direction: column; }
+        .message-content { padding: 10px 15px; border-radius: 10px; background-color: #fff; position: relative; word-wrap: break-word; font-size: 14px; }
+        .my-message { align-self: flex-end; }
+        .my-message .message-content { background-color: #dcf8c6; border-bottom-right-radius: 0; }
+        .other-message { align-self: flex-start; display: flex; gap: 10px; }
+        .other-message .message-content { border-bottom-left-radius: 0; }
+        .message img.sender-dp { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; margin-top: 5px; }
+        .sender-name { font-size: 11px; font-weight: bold; color: #075e54; margin-bottom: 3px; }
+        
+        /* Input Area */
+        .input-area { background-color: #f0f0f0; padding: 10px; display: flex; gap: 10px; }
+        .input-area input { flex: 1; padding: 12px; border: none; border-radius: 20px; outline: none; }
+        .input-area button { background-color: #075e54; color: white; border: none; width: 45px; height: 45px; border-radius: 50%; cursor: pointer; font-size: 16px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="profile-screen">
+            <h2>FRIEND CHATADDA</h2>
+            <div class="input-group">
+                <input type="text" id="username" placeholder="Enter your name" required>
+            </div>
+            <div class="input-group">
+                <label style="font-size: 14px; color: #555;">Choose Profile Picture (DP):</label>
+                <input type="file" id="userdp" accept="image/*" style="margin-top: 5px;">
+            </div>
+            <button class="btn" id="join-btn">Join Chat</button>
+        </div>
+
+        <div id="chat-screen">
+            <div class="header">
+                <img id="header-dp" src="" alt="DP">
+                <div>
+                    <h3 style="font-size: 16px;">FRIEND CHATADDA</h3>
+                    <p style="font-size: 12px; color: #d1d1d1;" id="header-name">You</p>
+                </div>
+            </div>
+
+            <div class="chat-box" id="chat-box">
+                </div>
+
+            <div class="input-area">
+                <input type="text" id="message-input" placeholder="Type a message...">
+                <button id="send-btn">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+
+        // Aapka Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyAU_3OYd14xrHsosQa-H55vigO2fWWHu1Q",
+            authDomain: "friend-chatadda.firebaseapp.com",
+            projectId: "friend-chatadda",
+            storageBucket: "friend-chatadda.firebasestorage.app",
+            messagingSenderId: "223591521899",
+            appId: "1:223591521899:web:76531b22df596c4eb39b2e"
+        };
+
+        // Firebase Initialize
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        let currentUser = { name: "", dp: "" };
+
+        // Profile Setup aur Chat me Join karna
+        document.getElementById('join-btn').addEventListener('click', () => {
+            const nameInput = document.getElementById('username').value;
+            const fileInput = document.getElementById('userdp').files[0];
+
+            if (nameInput.trim() === "") {
+                alert("Please enter your name!");
+                return;
+            }
+            currentUser.name = nameInput;
+
+            if (fileInput) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    currentUser.dp = e.target.result;
+                    showChatScreen();
+                };
+                reader.readAsDataURL(fileInput);
+            } else {
+                currentUser.dp = "https://cdn-icons-png.flaticon.com/512/149/149071.png"; // Default DP
+                showChatScreen();
+            }
+        });
+
+        function showChatScreen() {
+            document.getElementById('profile-screen').style.display = 'none';
+            document.getElementById('chat-screen').style.display = 'flex';
+            document.getElementById('header-name').innerText = currentUser.name;
+            document.getElementById('header-dp').src = currentUser.dp;
+            
+            // Messages Load Karna
+            loadMessages();
+        }
+
+        // Message Bhejna
+        document.getElementById('send-btn').addEventListener('click', async () => {
+            const messageInput = document.getElementById('message-input');
+            const messageText = messageInput.value.trim();
+
+            if (messageText !== "") {
+                messageInput.value = ""; 
+                
+                try {
+                    await addDoc(collection(db, "messages"), {
+                        text: messageText,
+                        senderName: currentUser.name,
+                        senderDp: currentUser.dp,
+                        timestamp: serverTimestamp()
+                    });
+                } catch (error) {
+                    console.error("Error:", error);
+                    alert("Message send nahi hua! Internet connection check karein.");
+                }
+            }
+        });
+
+        // Enter key dabane par bhi message send ho jaye
+        document.getElementById('message-input').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                document.getElementById('send-btn').click();
+            }
+        });
+
+        // Real-time Messages Load Karna
+        function loadMessages() {
+            const q = query(collection(db, "messages"), orderBy("timestamp", "asc"));
+            const chatBox = document.getElementById('chat-box');
+
+            onSnapshot(q, (snapshot) => {
+                chatBox.innerHTML = ""; 
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    const isMyMessage = data.senderName === currentUser.name;
+                    
+                    let messageHTML = "";
+                    if (isMyMessage) {
+                        messageHTML = `
+                            <div class="message my-message">
+                                <div class="message-content">${data.text}</div>
+                            </div>
+                        `;
+                    } else {
+                        messageHTML = `
+                            <div class="message other-message">
+                                <img src="${data.senderDp}" class="sender-dp">
+                                <div class="message-content">
+                                    <div class="sender-name">${data.senderName}</div>
+                                    ${data.text}
+                                </div>
+                            </div>
+                        `;
+                    }
+                    chatBox.innerHTML += messageHTML;
+                });
+                chatBox.scrollTop = chatBox.scrollHeight; 
+            });
+        }
+    </script>
+</body>
+</html>
